@@ -3,6 +3,8 @@ import { RecordDetails } from "./RecordDetails";
 import { FieldChecklistPanel } from "./FieldChecklistPanel";
 import { FieldTaskDiscussions } from "./FieldTaskDiscussions";
 import { FieldDiscussionAlertsPanel } from "./FieldDiscussionAlertsPanel";
+import { RecordDrawingLinks } from "./RecordDrawingLinks";
+import { FieldTaskWorkspace } from "./FieldTaskWorkspace";
 import type { SupervisionClient } from "../data/supervision-client";
 import { InspectionAuthoringPanel } from "./InspectionAuthoringPanel";
 import { InspectionCaseFlowPanel } from "./parallel/InspectionCaseFlowPanel";
@@ -113,6 +115,13 @@ export function WorkbenchPage({
           </div>
   );
 
+  if (route === "issues" || route === "actions" || route === "observations") {
+    return <FieldTaskWorkspace route={route} role={role} workspace={workspace}
+      selected={selected} current={current} online={online} client={client}
+      onSelect={onSelect} onOpenCommand={onOpenCommand}
+      onActionCreated={onActionCreated} onCreateIssue={onCreateIssue}/>;
+  }
+
   return (
     <PageBoundary name={route} data-workbench-route={route}>
       <WorkbenchLayout hasDetail={!!current} topToolbar={topToolbar}>
@@ -193,6 +202,8 @@ export function WorkbenchPage({
                 </div>
               </div>
               <h2 className="detail-title">{recordTitle(current.record)}</h2>
+              <RecordDrawingLinks key={workspace.project.id + ":" + current.record.id} client={client}
+                projectId={workspace.project.id} item={current} />
               <div className="meta-grid">
                 <div>
                   <small>{t("workbench.location")}</small>

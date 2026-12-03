@@ -10,6 +10,10 @@ export default defineConfig({
       "@": path.resolve(import.meta.dirname, "./src"),
     },
   },
+  preview: {
+    // Allow only the explicitly configured private Tailnet hostname for the HTTPS test server.
+    allowedHosts: process.env.DOUL_TEST_ALLOWED_HOST ? [process.env.DOUL_TEST_ALLOWED_HOST] : [],
+  },
   server: {
     host: "127.0.0.1",
     allowedHosts: process.env.DOUL_TEST_ALLOWED_HOST ? [process.env.DOUL_TEST_ALLOWED_HOST] : [],

@@ -1,0 +1,127 @@
+/* Fieldwire-observed alternate task views: retain DOUL language, contract and palette. */
+.fw-schedule-calendar,.fw-schedule-gantt,.fw-task-analytics {
+  flex:1 1 auto; min-width:0; min-height:0; overflow:auto; background:#f5f7fa;
+  color:#304257; font-size:12px;
+}
+.fw-schedule-controls {
+  min-height:55px; display:flex; align-items:center; gap:7px; padding:9px 14px;
+  background:#fff; border-bottom:1px solid #dce3ea; flex-wrap:wrap;
+}
+.fw-schedule-controls h3 { margin:0 0 0 5px; font-size:13px; font-weight:650; flex:1; min-width:130px; }
+.fw-schedule-controls button,.fw-gantt-more {
+  display:inline-flex; align-items:center; justify-content:center;
+  border:1px solid #ced8e2; border-radius:3px; padding:6px 11px; min-height:32px;
+  background:#fff; color:#384e66; font-size:12px; cursor:pointer;
+}
+.fw-schedule-controls button:hover,.fw-schedule-task:hover { background:#e9f0f8; }
+.fw-schedule-controls > small {color:#6f8092;}
+.fw-schedule-switch {display:flex; flex:none;}
+.fw-schedule-switch button {border-radius:0; margin-left:-1px;}
+.fw-schedule-switch button:first-child {border-radius:3px 0 0 3px; margin-left:0;}
+.fw-schedule-switch button:last-child {border-radius:0 3px 3px 0;}
+.fw-schedule-switch button[aria-pressed=true] {background:#dbe7f4; border-color:#98b4d3; color:#224c7b;}
+.fw-schedule-calendar-main {display:grid;grid-template-columns:minmax(0,1fr) 215px; height:calc(100% - 56px);min-height:365px;}
+.fw-schedule-calendar-grid {
+  display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); grid-auto-rows:minmax(36px,auto);
+  background:#fff; align-content:stretch; min-width:0; overflow:auto;
+  border-top:1px solid #dce3ea; border-left:1px solid #dce3ea;
+}
+.fw-calendar-weekday {padding:10px 5px; text-align:center; border-bottom:1px solid #dce3ea;
+  border-right:1px solid #dce3ea; background:#f7f9fb; color:#5b6d7e; font-weight:650;}
+.fw-calendar-cell {
+  min-height:92px; padding:6px 5px 5px; border-bottom:1px solid #dce3ea; border-right:1px solid #dce3ea;
+  background:#fff; overflow:hidden; min-width:0; display:flex; flex-direction:column; gap:6px;
+}
+.fw-calendar-cell.outside {background:#f4f6f8;color:#a4adb7;}
+.fw-calendar-cell.today {box-shadow:inset 0 0 0 2px #5b88bc;}
+.fw-calendar-cell time {font-size:11px; color:#526578; font-weight:600;}
+.fw-calendar-cell-items {display:grid; gap:3px; min-width:0;}
+.fw-calendar-cell-items > small {color:#789; font-size:10px;}
+.fw-schedule-task {display:flex; align-items:center; justify-content:space-between; gap:3px; width:100%;
+  min-width:0; min-height:23px; background:#e6edf6; color:#234367; border:1px solid #c8d8eb;
+  border-radius:3px; padding:3px 6px; text-align:left; font-size:11px; line-height:1.25; cursor:pointer;}
+.fw-schedule-task > span {min-width:0;overflow:hidden;text-overflow:ellipsis; white-space:nowrap;}
+.fw-schedule-task > small {white-space:nowrap; color:#71839c;font-size:9px; flex:none;}
+.fw-schedule-side {padding:15px 10px; background:#f5f7fa; overflow:auto; border-left:1px solid #dce3ea;}
+.fw-schedule-side h4 {display:flex; align-items:center;gap:7px;font-size:12px;margin:0 0 8px;}
+.fw-schedule-side h5 {color:#617187;font-size:11px;margin:12px 0 7px;}
+.fw-schedule-side p,.fw-schedule-side > small {font-size:11px;color:#758394;line-height:1.5;}
+.fw-schedule-side .fw-schedule-task {margin-bottom:4px;background:#fff;}
+.fw-schedule-calendar-grid:has(.fw-calendar-cell:only-child){grid-template-columns: minmax(0,1fr);}
+.fw-schedule-gantt .fw-schedule-controls {background:#fff;}
+.fw-gantt-overflow {max-width:100%; overflow:auto; padding:16px; min-height:150px;}
+.fw-gantt-table {min-width:710px; border:1px solid #d9e0e8; background:#fff;}
+.fw-gantt-head,.fw-gantt-row {display:grid; grid-template-columns:260px minmax(0,1fr);}
+.fw-gantt-head {min-height:42px; background:#eef2f7; border-bottom:1px solid #d6e0e8;font-weight:650;}
+.fw-gantt-head > div:first-child,.fw-gantt-label {padding:10px 12px;border-right:1px solid #dce3ea;}
+.fw-gantt-weeks {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));}
+.fw-gantt-weeks span {padding:12px 5px; text-align:center;border-right:1px solid #dce3ea;font-size:10px;}
+.fw-gantt-weeks span:last-child {border:0;}
+.fw-gantt-row {min-height:47px;border-bottom:1px solid #e1e6ec;}
+.fw-gantt-row:last-child {border:0;}
+.fw-gantt-label .fw-schedule-task {padding:0;background:transparent;border:0;min-height:23px;font-weight:500;}
+.fw-gantt-label > small {display:block;color:#778595; font-size:10px;}
+.fw-gantt-chart {position:relative;background:repeating-linear-gradient(to right,#fff 0,#fff calc(20% - 1px),#dce4ed calc(20% - 1px),#dce4ed 20%); min-height:47px;}
+.fw-gantt-bar {position:absolute;top:15px; height:18px; border:1px solid #315e8c;border-radius:3px;
+  background:#6f99c2; min-width:3px; cursor:pointer;}
+.fw-gantt-milestone {position:absolute; top:12px; transform:translateX(-50%); padding:2px;
+  background:transparent; color:#3e6d9e; border:0; font-size:20px;line-height:1;cursor:pointer;}
+.fw-gantt-invalid {display:block;padding:15px 10px;color:#ac4b4b;font-size:11px;}
+.fw-gantt-empty {padding:28px;text-align:center;color:#748393;}
+.fw-gantt-more {margin:0 16px 10px;}
+.fw-gantt-legend {display:flex;flex-wrap:wrap;gap:12px;padding:0 18px 14px;color:#6d7d8f;}
+.fw-gantt-undated {margin:0 16px 22px;padding:12px 15px;background:#fff;border:1px solid #dde4eb;}
+.fw-gantt-undated summary {cursor:pointer;font-weight:600;color:#415772;}
+.fw-gantt-undated .fw-schedule-task {max-width:620px;margin-top:7px;}
+.fw-task-analytics {padding:18px;overflow:auto;}
+.fw-task-analytics > header {display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:15px;}
+.fw-task-analytics > header h3 {margin:0 12px 0 0;font-size:14px;}
+.fw-task-analytics > header small {color:#748697;}
+.fw-analytics-kpis {display:grid;grid-template-columns:repeat(5,minmax(110px,1fr));gap:10px;margin-bottom:14px;}
+.fw-analytics-kpi {display:flex;flex-direction:column;gap:7px;padding:13px 15px;border:1px solid #dce3eb;background:#fff;border-radius:3px;}
+.fw-analytics-kpi small {color:#728197;font-size:11px;}
+.fw-analytics-kpi strong {color:#334e6c;font-size:23px;font-weight:650;font-variant-numeric:tabular-nums;}
+.fw-analytics-charts {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;}
+.fw-analytics-panel {padding:15px;border:1px solid #dce3eb;background:#fff;border-radius:3px;}
+.fw-analytics-panel h4 {margin:0 0 14px;font-size:13px;font-weight:650;}
+.fw-analytics-priorities {display:flex;flex-wrap:wrap;gap:18px;align-items:center;}
+.fw-analytics-donut {height:190px;width:190px;border-radius:50%;display:grid;place-items:center;flex:none;}
+.fw-analytics-donut > div {width:115px;height:115px;border-radius:50%;display:grid;place-content:center;text-align:center;background:#fff;}
+.fw-analytics-donut strong {font-size:24px;color:#344d68;font-weight:650;}
+.fw-analytics-donut small {font-size:11px;color:#77899a;}
+.fw-analytics-legend {display:grid;min-width:130px;gap:11px;flex:1;}
+.fw-analytics-legend > div {display:flex;align-items:center;gap:7px;font-size:11px;}
+.fw-analytics-legend > div > span:nth-child(2){flex:1;}
+.fw-analytics-dot {display:inline-block;flex:none;width:9px;height:9px;border-radius:2px;}
+.fw-analytics-state-bars {display:grid;gap:13px;}
+.fw-analytics-state-row {display:grid;grid-template-columns:minmax(80px,auto) minmax(0,1fr) 26px;gap:8px;align-items:center;font-size:11px;}
+.fw-analytics-state-row > strong {font-variant-numeric:tabular-nums;text-align:right;}
+.fw-analytics-track {height:15px;border-radius:2px;background:#e8edf3;overflow:hidden;}
+.fw-analytics-track i {display:block;height:100%;background:#799ac1;}
+.fw-analytics-data {margin-top:14px;background:#fff;border:1px solid #dce3eb;padding:13px;}
+.fw-analytics-data summary {font-weight:600;cursor:pointer;}
+.fw-analytics-data > div {display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:5px;margin-top:12px;}
+.fw-analytics-note {display:flex;align-items:center;gap:6px;color:#72839a;margin:12px 0;font-size:11px;}
+@media(max-width:920px) {
+ .fw-analytics-kpis {grid-template-columns:repeat(3,minmax(100px,1fr));}
+ .fw-analytics-charts {grid-template-columns:minmax(0,1fr);}
+ .fw-schedule-calendar-main {grid-template-columns:minmax(0,1fr);}
+ .fw-schedule-side {border-left:0;border-top:1px solid #dce3ea;}
+}
+@media(max-width:767px) {
+ .fw-schedule-calendar-main {height:auto;display:flex;flex-direction:column;}
+ .fw-schedule-calendar-grid {min-height:350px;overflow:visible;}
+ .fw-calendar-cell {min-height:70px;padding:4px 2px;gap:3px;}
+ .fw-calendar-weekday {padding:7px 2px;font-size:10px;}
+ .fw-calendar-cell time {font-size:10px;}
+ .fw-calendar-cell-items .fw-schedule-task {font-size:9px;padding:3px 2px;}
+ .fw-calendar-cell-items .fw-schedule-task small {display:none;}
+ .fw-schedule-controls {padding:8px;gap:5px;}
+ .fw-schedule-controls h3 {font-size:12px;min-width:95px;}
+ .fw-analytics-kpis {grid-template-columns:repeat(2,minmax(0,1fr));}
+ .fw-task-analytics {padding:9px 10px 90px;}
+ .fw-schedule-calendar,.fw-schedule-gantt {padding-bottom:85px;}
+ .fw-analytics-priorities {justify-content:center;}
+ .fw-gantt-overflow {padding:8px;}
+ .fw-gantt-table {min-width:780px;}
+}

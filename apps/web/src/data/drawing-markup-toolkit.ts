@@ -50,3 +50,20 @@ export function canAlignRevisions(a: { sheetId: string; revision: string },
   b: { sheetId: string; revision: string }, confirmedControlPoints: number): boolean {
   return a.sheetId !== b.sheetId && a.revision !== b.revision && confirmedControlPoints >= 2;
 }
+
+
+/** Calibrated sheet-space distance; y uses the actual source page aspect ratio.
+ * Do not derive a real distance unless the user explicitly supplies sheet width.
+ */
+export function measuredDistanceLabel(
+  points: readonly NormalizedPoint[], sheetWidthMm: number | null,
+  sheetHeightToWidth: number,
+): string | null {
+  if (!sheetWidthMm || !Number.isFinite(sheetWidthMm) || sheetWidthMm <= 0
+      || !Number.isFinite(sheetHeightToWidth) || sheetHeightToWidth <= 0
+      || points.length < 2) return null;
+  const start = points[0], end = points[points.length - 1];
+  const length = Math.hypot((end.x - start.x) * sheetWidthMm,
+    (end.y - start.y) * sheetWidthMm * sheetHeightToWidth);
+  return Number.isFinite(length) ? length.toFixed(1) + " mm" : null;
+}

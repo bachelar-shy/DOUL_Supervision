@@ -674,6 +674,42 @@ def create_app(db_path=':memory:', demo=False, persistence=None, queue_enabled=N
             require(root['projectId']==project_id,'PROJECT_MISMATCH','Project unavailable')
             return build_safety_stop_traceability(store.engine,ref,session['partyId'],role['id'])
 
+    @app.get('/projects/{project_id}/field/task-audit')
+    def field_task_audit(project_id:str,request:Request,subjectType:str,subjectId:str,
+                         cursor:Optional[str]=None,limit:int=50):
+        """Read-only, per-record audit history; every page rechecks source read access.
+
+        Cursor = last visible event id. No idempotency keys or request hashes leave the API.
+        """
+        session=identity(request)
+        require(subjectType in ('Issue','Action','Observation','Inspection'),
+                'INVALID_REQUEST','Unsupported task subject type')
+        valid_id(subjectId)
+        require(1<=limit<=100,'INVALID_REQUEST','Limit must be between 1 and 100')
+        if cursor is not None:valid_id(cursor)
+        with store.transaction():
+            role=role_for(session,project_id,request.headers.get('x-roleassignment-id'))
+            record=store.engine.get(subjectType,subjectId)
+            readable(record,session,role)
+            events=sorted((
+                event for event in store.engine.audit_events
+                if event['projectId']==project_id
+                and event['objectRef']['objectType']==subjectType
+                and event['objectRef']['objectId']==subjectId
+            ),key=lambda event:(event['at'],event['id']),reverse=True)
+            first=0
+            if cursor is not None:
+                first=next((index+1 for index,event in enumerate(events)
+                            if event['id']==cursor),-1)
+                require(first>=0,'INVALID_REQUEST','Unknown task history cursor')
+            rows=events[first:first+limit]
+            safe_fields=('id','command','actorPartyId','at','beforeState',
+                         'afterState','beforeVersion','afterVersion')
+            return {'items':[{key:deepcopy(event[key]) for key in safe_fields if key in event}
+                             for event in rows],
+                    'count':len(events),
+                    'nextCursor':rows[-1]['id'] if first+limit<len(events) and rows else None}
+
     @app.get('/projects/{project_id}/workspace')
     def workspace(project_id:str,request:Request):
         session=identity(request)

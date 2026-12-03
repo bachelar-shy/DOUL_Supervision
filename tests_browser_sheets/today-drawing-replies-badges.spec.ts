@@ -33,7 +33,7 @@ async function login(page: import("@playwright/test").Page, role: "CON"|"OWN") {
   await expect(page.getByRole("button", {name:"로그아웃", exact:true})).toBeVisible();
 }
 
-test("drawing pin has replies, live Today link, clickable pinned thumbnail and colored catalog badges", async ({ page }) => {
+test("drawing pin has replies, live Today link, clickable pinned thumbnail and colored catalog badges", async ({ page }, testInfo) => {
   await login(page, "CON");
   await page.goto("/#/drawings");
   const view = page.locator('[data-ui-component="drawing-sheet-workspace"]');
@@ -51,6 +51,7 @@ test("drawing pin has replies, live Today link, clickable pinned thumbnail and c
   await group.locator(".drawing-sheet-card").click();
   const board = view.locator(".drawing-board-image-frame");
   await expect(board.locator("img")).toBeVisible();
+  await view.getByRole("button", {name:"핀 도구"}).click();
   await view.getByRole("button", {name:"지적·이슈 핀 추가"}).click();
   const rect = await board.boundingBox();
   expect(rect).not.toBeNull();
@@ -63,6 +64,17 @@ test("drawing pin has replies, live Today link, clickable pinned thumbnail and c
   await view.locator(".drawing-issue-row").filter({hasText:issue}).click();
   let dialog = view.getByRole("dialog", {name:/도면 이슈 상세/});
   await expect(dialog).toBeVisible();
+  const tabs = dialog.getByRole("tablist", { name: "도면 이슈 상세 내용" });
+  await expect(tabs.getByRole("tab")).toHaveCount(3);
+  await tabs.getByRole("tab", { name: "사진·증빙" }).click();
+  await expect(dialog.getByRole("region", { name: "핀 현장사진" })).toBeVisible();
+  await expect(dialog.getByRole("region", { name: "도면 이슈 댓글과 답글" })).toHaveCount(0);
+  await tabs.getByRole("tab", { name: "대화" }).click();
+  await expect(dialog.getByRole("region", { name: "도면 이슈 댓글과 답글" })).toBeVisible();
+  await tabs.getByRole("tab", { name: "전체" }).click();
+  if (process.env.DOUL_LAYOUT_SHOTS === "1") {
+    await page.screenshot({ path: testInfo.outputPath("redesigned-task-detail.png") });
+  }
   const thread = dialog.getByRole("region", {name:"도면 이슈 댓글과 답글"});
   await thread.getByRole("textbox", {name:"이슈 댓글 입력"}).fill("이슈 검토 요청 " + nonce);
   await thread.getByRole("button", {name:"댓글 등록"}).click();

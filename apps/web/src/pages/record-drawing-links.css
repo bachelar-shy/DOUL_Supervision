@@ -1,0 +1,19 @@
+.record-drawing-links {
+  display:grid; gap:7px; padding:10px 12px;
+  border:1px solid #d7dfe8; border-radius:4px; background:#f9fafc;
+}
+.record-drawing-links-heading { display:flex; align-items:center; gap:7px; font-size:12px; color:#3b4a5a; }
+.record-drawing-links-heading > small { margin-left:auto; color:#748395; }
+.record-drawing-links-list { display:grid; gap:3px; }
+.record-drawing-links-list > button {
+  display:flex; gap:8px; align-items:center; justify-content:space-between;
+  min-height:37px; padding:7px 8px; border:0; border-radius:4px; background:#fff;
+  color:#273747; text-align:left; cursor:pointer;
+}
+.record-drawing-links-list > button:hover,.record-drawing-links-list > button:focus-visible { background:#eaf0f8; }
+.record-drawing-links-list > button > span { display:flex; flex-wrap:wrap; align-items:center; gap:7px; min-width:0; }
+.record-drawing-links-list > button strong { font-size:12px; }
+.record-drawing-links-list > button small { color:#6a7886; font-size:11px; }
+@media (max-width: 767px) {
+  .record-drawing-links-list > button { min-height:44px; }
+}
