@@ -30,14 +30,16 @@ export interface WorkbenchTemplateProps extends HTMLAttributes<HTMLDivElement> {
   hasDetail?: boolean;
   layoutId?: string;
   topToolbar?: ReactNode;
+  firstPercent?: number;
 }
 
 export function WorkbenchTemplate({
-  children, hasDetail = false, layoutId, topToolbar, className, ...props
+  children, hasDetail = false, layoutId, topToolbar, firstPercent, className, ...props
 }: WorkbenchTemplateProps) {
   return (
     <ResizableWorkspace
       kind="workbench" layoutId={layoutId} hasDetail={hasDetail} topToolbar={topToolbar}
+      firstPercent={firstPercent}
       className={cn("template", "template-workbench", "workbench", className)}
       data-ui-template="workbench" {...props}
     >

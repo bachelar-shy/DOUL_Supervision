@@ -1,8 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type PointerEvent, type MouseEvent } from "react";
 import {
-  ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, CircleDot, ClipboardCheck,
+  ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, CircleDot, ClipboardCheck, MoreHorizontal,
   FilePlus2, FileText, Grid2X2, Layers3, List, MapPin, Maximize, MousePointer2,
-  Pencil, Plus, RotateCcw, Search, Upload, X, ZoomIn, ZoomOut,
+  Eye, Layers, Maximize2, Minimize2, Pencil, Plus, RotateCcw, Search, Upload, X, ZoomIn, ZoomOut,
   Square, Circle, Cloud, Type, Minus, ArrowUpRight, Undo2, Redo2, Eraser, Ruler,
 } from "lucide-react";
 import type { SupervisionClient } from "../data/supervision-client";
@@ -17,6 +17,7 @@ import {
 import { DrawingMarkupCanvas } from "./DrawingMarkupCanvas";
 import { DrawingRevisionDialog } from "./DrawingRevisionDialog";
 import "./drawing-sheet-workspace.css";
+import "./drawing-fieldwire-enhancements.css";
 import { FIELD_DRAWING_FOCUS_EVENT, consumeDrawingFocus } from "../data/drawing-focus";
 import { FieldPinPhotosPanel } from "./FieldPinPhotosPanel";
 import { DrawingPinDiscussion } from "./DrawingPinDiscussion";
@@ -36,6 +37,7 @@ interface Props {
 
 type SheetMode = "catalog" | "viewer" | "original";
 type PinChoice = DrawingPinKind | null;
+type MarkupHistoryEntry = { action: "add" | "erase"; markup: DrawingSheetMarkup };
 
 function ImageAsset({ client, sheet, size, label, className = "", onLoad, eager = false }: {
   client: SupervisionClient; sheet: DrawingSheet; size: "thumb" | "preview";
@@ -124,12 +126,14 @@ export function DrawingSheetWorkspace({ client, workspace, onChanged, onSelect, 
   const [markups, setMarkups] = useState<DrawingSheetMarkup[]>([]);
   const [markupTool, setMarkupTool] = useState<DrawingMarkupKind | "eraser" | "pointer">("pointer");
   const [markupColor, setMarkupColor] = useState("#ef552b");
+  const [markupWidth, setMarkupWidth] = useState(2.5);
   const [markupText, setMarkupText] = useState("");
   const [mmPerSheetWidth, setMmPerSheetWidth] = useState<number | null>(null);
-  const [markupHistory, setMarkupHistory] = useState<string[]>([]);
-  const [redoHistory, setRedoHistory] = useState<DrawingSheetMarkup[]>([]);
+  const [markupHistory, setMarkupHistory] = useState<MarkupHistoryEntry[]>([]);
+  const [redoHistory, setRedoHistory] = useState<MarkupHistoryEntry[]>([]);
   const [markupBusy, setMarkupBusy] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
+  const [detailTab, setDetailTab] = useState<"all" | "discussion" | "photos">("all");
   const [pinChoice, setPinChoice] = useState<PinChoice>(null);
   const [pendingPoint, setPendingPoint] = useState<{ x: number; y: number } | null>(null);
   const [comment, setComment] = useState("");
@@ -142,6 +146,17 @@ export function DrawingSheetWorkspace({ client, workspace, onChanged, onSelect, 
   const [keyword, setKeyword] = useState("");
   const [reviewOnly, setReviewOnly] = useState(false);
   const [issueFilter, setIssueFilter] = useState<DrawingPinKind | "all">("all");
+  const [pinSearch, setPinSearch] = useState("");
+  const [pinStatus, setPinStatus] = useState<"all" | "draft" | "linked">("all");
+  const [pinSort, setPinSort] = useState<"oldest" | "newest">("oldest");
+  const [showPins, setShowPins] = useState(true);
+  const [showMarkups, setShowMarkups] = useState(true);
+  const [layersOpen, setLayersOpen] = useState(false);
+  const [pinMenuOpen, setPinMenuOpen] = useState(false);
+  const [markupMenuOpen, setMarkupMenuOpen] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [sheetPickerOpen, setSheetPickerOpen] = useState(false);
+  const [sheetPickerQuery, setSheetPickerQuery] = useState("");
   const [hiddenFolders, setHiddenFolders] = useState<string[]>([]);
   const [editOpen, setEditOpen] = useState(false);
   const [reviewMode, setReviewMode] = useState(false);
@@ -156,6 +171,7 @@ export function DrawingSheetWorkspace({ client, workspace, onChanged, onSelect, 
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [rightOpen, setRightOpen] = useState(true);
+  const [issuePanelExpanded, setIssuePanelExpanded] = useState(false);
   const [focusEpoch, setFocusEpoch] = useState(0);
   const focusPinRef = useRef<{sheetId:string; pinId:string}|null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -239,7 +255,15 @@ export function DrawingSheetWorkspace({ client, workspace, onChanged, onSelect, 
       .filter(group => group.items.length || (!keyword.trim() && !reviewOnly));
   }, [sets, visibleSheets, keyword, reviewOnly]);
   const pageIndex = sheets.findIndex(item => item.id === selectedId);
-  const filteredPins = pins.filter(item => issueFilter === "all" || item.kind === issueFilter);
+  // The right-side filters and pins on the plan must describe the same visible set.
+  // Number markers using the source index so that sorting cannot renumber a pin.
+  const filteredPins = useMemo(() => pins.filter(item =>
+    (issueFilter === "all" || item.kind === issueFilter) &&
+    (pinStatus === "all" || item.status === pinStatus) &&
+    (!pinSearch.trim() || item.comment.toLocaleLowerCase().includes(pinSearch.trim().toLocaleLowerCase()))
+  ).sort((a, b) => pinSort === "newest"
+    ? b.createdAt.localeCompare(a.createdAt) : a.createdAt.localeCompare(b.createdAt)),
+  [pins, issueFilter, pinStatus, pinSearch, pinSort]);
   const related = workspace.items.filter(item => ["inspection", "observation", "issue", "action"].includes(item.machine));
   const selectedPin = pins.find(item => item.id === selectedPinId) ?? null;
   useEffect(() => {
@@ -252,6 +276,29 @@ export function DrawingSheetWorkspace({ client, workspace, onChanged, onSelect, 
     }).catch(() => { if (live) setError("도면 마크업을 조회하지 못했습니다."); });
     return () => { live = false; };
   }, [client, selected?.id, selected?.status]);
+  useEffect(() => {
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setPinMenuOpen(false); setMarkupMenuOpen(false); setLayersOpen(false);
+        setMoreMenuOpen(false); setSheetPickerOpen(false);
+      }
+    };
+    const onOutside = (event: globalThis.PointerEvent) => {
+      if (!(event.target instanceof Element)) return;
+      if (!event.target.closest(".drawing-board-tools, .drawing-tool-flyout, .drawing-layer-picker")) {
+        setPinMenuOpen(false); setMarkupMenuOpen(false); setLayersOpen(false);
+      }
+      if (!event.target.closest(".drawing-command-more")) setMoreMenuOpen(false);
+      if (!event.target.closest(".drawing-board-switch, .drawing-sheet-jump-panel")) setSheetPickerOpen(false);
+    };
+    window.addEventListener("keydown", onEscape);
+    window.addEventListener("pointerdown", onOutside);
+    return () => {
+      window.removeEventListener("keydown", onEscape);
+      window.removeEventListener("pointerdown", onOutside);
+    };
+  }, []);
+
   useEffect(() => {
     if (!detailOpen) return;
     const onEscape = (event: KeyboardEvent) => {
@@ -272,7 +319,11 @@ export function DrawingSheetWorkspace({ client, workspace, onChanged, onSelect, 
       if (intended && intended.sheetId === selected.id) {
         focusPinRef.current = null;
         const match = result.items.find(pin => pin.id === intended.pinId);
-        if (match) { setSelectedPinId(match.id); setDetailOpen(true); setRightOpen(true); }
+        if (match) {
+          setIssueFilter("all"); setPinSearch(""); setPinStatus("all"); setShowPins(true);
+          setDetailTab("all"); setSelectedPinId(match.id); setDetailOpen(true);
+          setRightOpen(!window.matchMedia("(max-width: 767px)").matches);
+        }
         else setNotice("해당 도면 마크가 변경되었거나 현재 계정에서 조회할 수 없습니다.");
       }
     }).catch(() => { if (live) setError("도면 핀 목록을 불러오지 못했습니다."); });
@@ -321,7 +372,7 @@ export function DrawingSheetWorkspace({ client, workspace, onChanged, onSelect, 
       // Controls may have their own wheel/scroll behaviour; the drawing owns only
       // wheels over the plan surface (including pins and the markup overlay).
       if (event.target instanceof Element && event.target.closest(
-        ".drawing-board-tools, .drawing-markup-options, .drawing-board-bottom, input, select, textarea"
+        ".drawing-board-tools, .drawing-tool-flyout, .drawing-layer-picker, .drawing-markup-options, .drawing-board-bottom, input, select, textarea"
       )) return;
       if (!event.deltaY) return;
       event.preventDefault(); // passive:false is required to stop the document scrolling.
@@ -355,7 +406,15 @@ export function DrawingSheetWorkspace({ client, workspace, onChanged, onSelect, 
     setMode("viewer"); setSelectedId(sheet.id); setPins([]); setSelectedPinId(null);
     setDetailOpen(false); setPinChoice(null); setPendingPoint(null);
     setEditOpen(false); setReviewMode(false); setRevisionOpen(false);
-    setZoom(1); setPan({ x: 0, y: 0 }); setRightOpen(true); setError(""); setNotice("");
+    setIssueFilter("all"); setPinSearch(""); setPinStatus("all");
+    setShowPins(true); setShowMarkups(true); setLayersOpen(false);
+    setIssuePanelExpanded(false);
+    setPinMenuOpen(false); setMarkupMenuOpen(false); setMoreMenuOpen(false);
+    setSheetPickerOpen(false); setSheetPickerQuery("");
+    setZoom(1); setPan({ x: 0, y: 0 });
+    // On phones the side rail obscures the plan; open it only on demand.
+    setRightOpen(!window.matchMedia("(max-width: 767px)").matches);
+    setError(""); setNotice("");
   }
   function neighbor(direction: -1 | 1) {
     const target = sheets[pageIndex + direction];
@@ -435,6 +494,9 @@ export function DrawingSheetWorkspace({ client, workspace, onChanged, onSelect, 
   function choosePin(kind: DrawingPinKind) {
     if (!canWrite) return;
     setMarkupTool("pointer");
+    setShowPins(true); setIssueFilter(kind); setPinSearch(""); setPinStatus("all");
+    setLayersOpen(false); setPinMenuOpen(false); setMarkupMenuOpen(false);
+    if (window.matchMedia("(max-width: 767px)").matches) setIssuePanelExpanded(true);
     setPinChoice(kind); setPendingPoint(null); setComment(""); setRecordRef(""); setError("");
     setSelectedPinId(null); setDetailOpen(false); setRightOpen(!window.matchMedia("(max-width: 767px)").matches);
   }
@@ -477,6 +539,8 @@ export function DrawingSheetWorkspace({ client, workspace, onChanged, onSelect, 
       window.dispatchEvent(new Event("doul-drawing-pin-activity"));
       setSelectedPinId(response.pin.id); setDetailOpen(false);
       setPinChoice(null); setPendingPoint(null); setComment(""); setRecordRef("");
+      setIssueFilter("all");
+      if (window.matchMedia("(max-width: 767px)").matches) setIssuePanelExpanded(false);
       setNotice(payload.recordRef ? "업무와 연결된 도면 핀을 저장했습니다." : "도면 현장 메모를 초안으로 저장했습니다.");
     } catch (cause) {
       if (liveSelectedId.current === sheetId)
@@ -505,9 +569,10 @@ export function DrawingSheetWorkspace({ client, workspace, onChanged, onSelect, 
       const result = await createSheetMarkup(client, sheetId, body, crypto.randomUUID());
       if (liveSelectedId.current !== sheetId) return;
       setMarkups(previous => [...previous, result.markup]);
-      setMarkupHistory(previous => [...previous, result.markup.id]);
+      setMarkupHistory(previous => [...previous, {action: "add", markup: result.markup}]);
       setRedoHistory([]);
-      if (window.matchMedia("(max-width: 767px)").matches) setRightOpen(true);
+      // The mobile issue drawer would cover the drawing toolbar and interrupt
+      // consecutive markups/undo. Show a toast; leave the rail under user control.
       setNotice("도면 마크업을 저장했습니다.");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "마크업 저장 실패"); }
     finally { setMarkupBusy(false); }
@@ -515,41 +580,50 @@ export function DrawingSheetWorkspace({ client, workspace, onChanged, onSelect, 
   async function eraseMarkup(item: DrawingSheetMarkup) {
     if (!selected || !canWrite || markupBusy) return;
     const sheetId = selected.id;
-    setMarkupBusy(true);
+    setMarkupBusy(true); setError("");
     try {
-      await changeSheetMarkup(client, sheetId, item.id, "archive", item.version, crypto.randomUUID());
+      const result = await changeSheetMarkup(client, sheetId, item.id, "archive", item.version, crypto.randomUUID());
       if (liveSelectedId.current !== sheetId) return;
       setMarkups(previous => previous.filter(value => value.id !== item.id));
-      setMarkupHistory(previous => previous.filter(id => id !== item.id));
+      setMarkupHistory(previous => [...previous, {action: "erase", markup: result.markup}]);
       setRedoHistory([]);
+      setNotice("마크업을 삭제했습니다. 실행취소로 복원할 수 있습니다.");
     } catch { setError("마크업 삭제 실패"); } finally { setMarkupBusy(false); }
   }
   async function undoMarkup() {
-    if (!selected || !canWrite || markupBusy) return;
-    const id = markupHistory[markupHistory.length - 1];
-    const item = markups.find(value => value.id === id);
-    if (!item) return;
+    if (!selected || !canWrite || markupBusy || !markupHistory.length) return;
+    const entry = markupHistory[markupHistory.length - 1];
+    const action = entry.action === "add" ? "archive" : "restore";
+    const current = entry.action === "add"
+      ? markups.find(value => value.id === entry.markup.id)
+      : entry.markup;
+    if (!current) return;
     const sheetId = selected.id;
-    setMarkupBusy(true);
+    setMarkupBusy(true); setError("");
     try {
-      const result = await changeSheetMarkup(client, sheetId, id, "archive", item.version, crypto.randomUUID());
+      const result = await changeSheetMarkup(client, sheetId, current.id, action, current.version, crypto.randomUUID());
       if (liveSelectedId.current !== sheetId) return;
-      setMarkups(previous => previous.filter(value => value.id !== id));
+      setMarkups(previous => action === "archive"
+        ? previous.filter(value => value.id !== current.id)
+        : [...previous.filter(value => value.id !== current.id), result.markup]);
       setMarkupHistory(previous => previous.slice(0, -1));
-      setRedoHistory(previous => [...previous, result.markup]);
+      setRedoHistory(previous => [...previous, {action: entry.action, markup: result.markup}]);
     } catch { setError("마크업 실행취소 실패"); } finally { setMarkupBusy(false); }
   }
   async function redoMarkup() {
-    if (!selected || !canWrite || markupBusy) return;
-    const item = redoHistory[redoHistory.length - 1];
-    if (!item) return;
+    if (!selected || !canWrite || markupBusy || !redoHistory.length) return;
+    const entry = redoHistory[redoHistory.length - 1];
+    const action = entry.action === "add" ? "restore" : "archive";
     const sheetId = selected.id;
-    setMarkupBusy(true);
+    setMarkupBusy(true); setError("");
     try {
-      const result = await changeSheetMarkup(client, sheetId, item.id, "restore", item.version, crypto.randomUUID());
+      const result = await changeSheetMarkup(client, sheetId, entry.markup.id, action,
+        entry.markup.version, crypto.randomUUID());
       if (liveSelectedId.current !== sheetId) return;
-      setMarkups(previous => [...previous, result.markup]);
-      setMarkupHistory(previous => [...previous, item.id]);
+      setMarkups(previous => action === "restore"
+        ? [...previous.filter(value => value.id !== entry.markup.id), result.markup]
+        : previous.filter(value => value.id !== entry.markup.id));
+      setMarkupHistory(previous => [...previous, {action: entry.action, markup: result.markup}]);
       setRedoHistory(previous => previous.slice(0, -1));
     } catch { setError("마크업 다시 실행 실패"); } finally { setMarkupBusy(false); }
   }
@@ -559,6 +633,18 @@ export function DrawingSheetWorkspace({ client, workspace, onChanged, onSelect, 
     const route = kind === "Inspection" ? "inspections" : "corrections";
     onSelect(pin.recordRef.objectId);
     onNavigate(route);
+  }
+
+  function focusOnPin(pin: DrawingSheetPin) {
+    const nextZoom = Math.max(zoom, 1.35);
+    setZoom(nextZoom);
+    setPan({
+      x: (0.5 - pin.x) * fitSize.width * nextZoom,
+      y: (0.5 - pin.y) * fitSize.height * nextZoom,
+    });
+    setShowPins(true); setDetailTab("all"); setSelectedPinId(pin.id);
+    setPinChoice(null); setPendingPoint(null); setDetailOpen(true);
+    if (window.matchMedia("(max-width: 767px)").matches) setRightOpen(false);
   }
 
   return <div className="drawing-sheet-workspace" data-ui-component="drawing-sheet-workspace" data-view={mode}>
@@ -575,13 +661,10 @@ export function DrawingSheetWorkspace({ client, workspace, onChanged, onSelect, 
         <input ref={inputRef} type="file" accept="application/pdf,.pdf" hidden aria-label="PDF 도면 업로드"
           onChange={event => { void upload(event); }} />
         {mode === "viewer" && selected && <>
-          <span className="drawing-current-sheet">{selected.number} · {selected.title}</span>
-          {canWrite && <button type="button" className="draw-command" onClick={startEdit} title="도면번호·도면명 수정">
-            <Pencil size={14} aria-hidden="true" /> 정보 수정
-          </button>}
-          {canReview && selected.status === "ready" && <button type="button" className="draw-command"
-            onClick={startMetadataReview} aria-label="도면정보 검수">도면정보 검수</button>}
-          <small className="drawing-sheet-review-text">{selected.metadataReview?.status === "verified"
+          <span className="drawing-current-sheet" title={selected.number + " · " + selected.title}>
+            <strong>{selected.number}</strong><span>{selected.title}</span>
+          </span>
+          <small className="drawing-sheet-review-text" title="원본 PDF 표제란 확인 상태">{selected.metadataReview?.status === "verified"
             ? "원본정보 확인됨" : "원본정보 미확인"}</small>
         </>}
         {mode === "original" && <button className="draw-command" type="button" onClick={() => setMode("catalog")}>
@@ -597,16 +680,30 @@ export function DrawingSheetWorkspace({ client, workspace, onChanged, onSelect, 
         </>}
         {mode === "viewer" && <>
           <button className="draw-command" type="button" onClick={() => setRevisionOpen(true)}
-            aria-label="도면 버전 관리" title="기존 원본 PDF의 개정 이력 조회·비교">
-            <Layers3 size={15} aria-hidden="true"/> 버전 관리
+            aria-label="도면 버전 관리" title="도면 개정 이력 조회·비교">
+            <Layers3 size={15} aria-hidden="true"/> <span>버전</span>
+            <span className="drawing-sheet-revision">{selected?.revision ?? "초안"}</span>
           </button>
-          <span className="drawing-sheet-revision">{selected?.revision ?? "초안"}</span>
           <button className={"draw-command" + (rightOpen ? " selected" : "")} type="button"
-            aria-expanded={rightOpen} onClick={() => setRightOpen(value => !value)}>
-            <Layers3 size={15} aria-hidden="true" /> 이슈 목록
+            aria-label="이슈 목록" aria-expanded={rightOpen} onClick={() => setRightOpen(value => !value)}>
+            <CircleDot size={15} aria-hidden="true" /><span>이슈 {pins.length}</span>
           </button>
+          <div className="drawing-command-more">
+            <button className="draw-command icon-control" type="button" title="도면 더보기"
+              aria-label="도면 더보기" aria-expanded={moreMenuOpen}
+              onClick={() => setMoreMenuOpen(value => !value)}><MoreHorizontal size={18}/></button>
+            {moreMenuOpen && <div className="drawing-command-menu" role="group" aria-label="도면 기타 작업">
+              {canWrite && <button type="button" onClick={() => { setMoreMenuOpen(false); startEdit(); }}>
+                도면번호·도면명 수정</button>}
+              {canReview && selected?.status === "ready" &&
+                <button type="button" onClick={() => {setMoreMenuOpen(false); startMetadataReview();}}>
+                  도면정보 검수</button>}
+              <button type="button" onClick={() => { setMoreMenuOpen(false); setMode("original"); setPinChoice(null); }}>
+                기존 PDF 검토</button>
+            </div>}
+          </div>
         </>}
-        {mode !== "original" && <button type="button" className="draw-command draw-original"
+        {mode === "catalog" && <button type="button" className="draw-command draw-original"
           aria-label="기존 PDF 검토"
           onClick={() => { setPinChoice(null); setMode("original"); }}>
           <FileText size={15} aria-hidden="true" /><span>기존 PDF 검토</span>
@@ -690,46 +787,84 @@ export function DrawingSheetWorkspace({ client, workspace, onChanged, onSelect, 
           data-zoom={zoom.toFixed(3)}
           onPointerDown={startDrag} onPointerMove={updateDrag} onPointerUp={stopDrag}
           onPointerCancel={stopDrag}>
-          <div className="drawing-board-tools" role="toolbar" aria-label="도면 확대 및 마크업 도구">
-            <button type="button" title="도면 맞춤" aria-label="도면 맞춤" onClick={fit}><Maximize size={18}/></button>
-            <button type="button" title="확대" aria-label="확대" onClick={() => setZoom(x => Math.min(x * 1.3, 5))}><ZoomIn size={18}/></button>
-            <button type="button" title="축소" aria-label="축소" onClick={() => setZoom(x => Math.max(x / 1.3, .4))}><ZoomOut size={18}/></button>
-            <span className="draw-tool-divider" />
-            {canWrite && availableKinds.map(kind => <button key={kind} type="button"
-              title={drawingPinLabels[kind] + " 핀 추가"}
-              aria-label={drawingPinLabels[kind] + " 핀 추가"}
-              aria-pressed={pinChoice === kind}
-              className={pinChoice === kind ? "selected" : ""}
-              onClick={() => choosePin(kind)}>
-              {kind === "issue" ? <CircleDot size={18}/> :
-                kind === "inspection" ? <ClipboardCheck size={18}/> : <MapPin size={18}/>}
-            </button>)}
-            {canWrite && <button type="button" title="마크업 종료 / 이동" aria-label="이동 도구"
-              aria-pressed={pinChoice === null} onClick={() => { setPinChoice(null); setPendingPoint(null); setMarkupTool("pointer"); }}>
-              <MousePointer2 size={17}/>
-            </button>}
-            {canWrite && <span className="draw-tool-divider" />}
-            {canWrite && markupButtons.map(({tool,label,Icon}) =>
-              <button key={tool} type="button" aria-label={label} title={label}
-                aria-pressed={markupTool === tool} disabled={markupBusy}
-                className={markupTool === tool ? "selected" : ""}
-                onClick={() => { setPinChoice(null); setPendingPoint(null); setMarkupTool(tool);
-                  if (window.matchMedia("(max-width: 767px)").matches) setRightOpen(false); }}>
-                <Icon size={17}/>
-              </button>)}
-            {canWrite && <button type="button" title="마크업 실행취소" aria-label="마크업 실행취소"
-              disabled={!markupHistory.length || markupBusy} onClick={() => { void undoMarkup(); }}>
-              <Undo2 size={17}/>
-            </button>}
-            {canWrite && <button type="button" title="마크업 다시 실행" aria-label="마크업 다시 실행"
-              disabled={!redoHistory.length || markupBusy} onClick={() => { void redoMarkup(); }}>
-              <Redo2 size={17}/>
-            </button>}
-            <span className="draw-tool-divider" />
-            <button type="button" title="확대 초기화" aria-label="확대 초기화" onClick={() => { setZoom(1); setPan({x:0,y:0}); }}>
-              <RotateCcw size={16}/>
-            </button>
+          <div className="drawing-board-tools" role="toolbar" aria-label="도면 탐색과 작업 도구">
+            <div className="drawing-tool-group" aria-label="도면 확대">
+              <button type="button" title="도면 맞춤" aria-label="도면 맞춤" onClick={fit}><Maximize size={18}/></button>
+              <button type="button" title="확대" aria-label="확대" onClick={() => setZoom(x => Math.min(x * 1.3, 5))}><ZoomIn size={18}/></button>
+              <button type="button" title="축소" aria-label="축소" onClick={() => setZoom(x => Math.max(x / 1.3, .4))}><ZoomOut size={18}/></button>
+            </div>
+            <div className="drawing-tool-group" aria-label="현장 기록과 마크업">
+              {canWrite && <button type="button" title="핀 도구" aria-label="핀 도구"
+                aria-expanded={pinMenuOpen} aria-controls="drawing-pin-tool-menu"
+                className={pinMenuOpen || pinChoice ? "selected" : ""}
+                onClick={() => { setPinMenuOpen(value => !value); setMarkupMenuOpen(false); setLayersOpen(false); }}>
+                <MapPin size={18}/>
+              </button>}
+              {canWrite && <button type="button" title="마크업 도구" aria-label="마크업 도구"
+                aria-expanded={markupMenuOpen} aria-controls="drawing-markup-tool-menu"
+                className={markupMenuOpen || markupTool !== "pointer" ? "selected" : ""}
+                onClick={() => { setMarkupMenuOpen(value => !value); setPinMenuOpen(false); setLayersOpen(false); }}>
+                <Pencil size={18}/>
+              </button>}
+              {canWrite && <button type="button" title="이동 도구" aria-label="이동 도구"
+                aria-pressed={!pinChoice && markupTool === "pointer"}
+                onClick={() => {
+                  setPinChoice(null); setPendingPoint(null); setMarkupTool("pointer");
+                  setPinMenuOpen(false); setMarkupMenuOpen(false);
+                }}><MousePointer2 size={18}/></button>}
+            </div>
+            <div className="drawing-tool-group" aria-label="편집 기록과 표시">
+              <button type="button" title="도면 표시 항목" aria-label="도면 표시 항목"
+                aria-expanded={layersOpen} aria-controls="drawing-visible-layers"
+                className={layersOpen ? "selected" : ""}
+                onClick={() => {setLayersOpen(value => !value); setPinMenuOpen(false); setMarkupMenuOpen(false);}}>
+                <Layers size={18}/>
+              </button>
+              {canWrite && <button type="button" title="마크업 실행취소" aria-label="마크업 실행취소"
+                disabled={!markupHistory.length || markupBusy} onClick={() => { void undoMarkup(); }}><Undo2 size={18}/></button>}
+              {canWrite && <button type="button" title="마크업 다시 실행" aria-label="마크업 다시 실행"
+                disabled={!redoHistory.length || markupBusy} onClick={() => { void redoMarkup(); }}><Redo2 size={18}/></button>}
+            </div>
           </div>
+          {pinMenuOpen && <div className="drawing-tool-flyout drawing-pin-tool-flyout"
+            id="drawing-pin-tool-menu" role="group" aria-label="추가할 현장기록 종류"
+            onPointerDown={event => event.stopPropagation()}>
+            <strong>도면에 기록 추가</strong>
+            {availableKinds.map(kind => <button key={kind} type="button"
+              aria-label={drawingPinLabels[kind] + " 핀 추가"} className={pinChoice === kind ? "active" : ""}
+              onClick={() => choosePin(kind)}>
+              {kind === "issue" ? <CircleDot size={18}/> : kind === "inspection"
+                ? <ClipboardCheck size={18}/> : <MapPin size={18}/>}
+              <span>{drawingPinLabels[kind]}</span>
+            </button>)}
+          </div>}
+          {markupMenuOpen && <div className="drawing-tool-flyout drawing-markup-tool-flyout"
+            id="drawing-markup-tool-menu" role="group" aria-label="마크업 도구 선택"
+            onPointerDown={event => event.stopPropagation()}>
+            <strong>마크업 도구</strong>
+            <div className="drawing-markup-tool-grid">
+              {markupButtons.map(({tool,label,Icon}) => <button key={tool} type="button"
+                aria-label={label} title={label} disabled={markupBusy} aria-pressed={markupTool === tool}
+                className={markupTool === tool ? "active" : ""}
+                onClick={() => {
+                  setPinChoice(null); setPendingPoint(null); setMarkupTool(tool);
+                  setShowMarkups(true); setMarkupMenuOpen(false);
+                  if (window.matchMedia("(max-width: 767px)").matches) setRightOpen(false);
+                }}><Icon size={18}/><span>{label}</span></button>)}
+            </div>
+            <small>도구 선택 후 도면에서 위치를 지정합니다.</small>
+          </div>}
+          {layersOpen && <div className="drawing-layer-picker" id="drawing-visible-layers"
+            role="group" aria-label="도면 표시 레이어" onPointerDown={event => event.stopPropagation()}>
+            <strong><Eye size={15} aria-hidden="true" /> 도면 표시 항목</strong>
+            <label><input type="checkbox" checked={showPins} onChange={event => setShowPins(event.target.checked)} />
+              이슈·검측 핀 <small>{filteredPins.length}개</small></label>
+            <label><input type="checkbox" checked={showMarkups} onChange={event => {
+              setShowMarkups(event.target.checked);
+              if (!event.target.checked) setMarkupTool("pointer");
+            }} /> 마크업 <small>{markups.length}개</small></label>
+            <small>표시 여부만 변경하며 등록된 기록은 유지됩니다.</small>
+          </div>}
           {selected.status === "ready" ? <div className={"drawing-board-image-frame" + (pinChoice ? " pin-placement" : "")}
             ref={imageFrameRef} style={{
               width: fitSize.width, height: fitSize.height,
@@ -740,16 +875,18 @@ export function DrawingSheetWorkspace({ client, workspace, onChanged, onSelect, 
               onLoad={(width, height) => {
                 if (assetSize.width !== width || assetSize.height !== height) setAssetSize({ width, height });
               }} />
-            <DrawingMarkupCanvas key={selected.id} tool={markupTool} markups={markups}
-              sheetVersion={selected.version} color={markupColor} lineWidth={2.5}
-              text={markupText} mmPerSheetWidth={mmPerSheetWidth} canWrite={canWrite && !markupBusy}
-              onCreate={body => { void addMarkup(body); }} onErase={item => { void eraseMarkup(item); }}/>
-            {pins.map((pin, idx) => <button type="button" key={pin.id} data-pin-id={pin.id}
+            {showMarkups && <DrawingMarkupCanvas key={selected.id} tool={markupTool} markups={markups}
+              sheetVersion={selected.version} color={markupColor} lineWidth={markupWidth}
+              text={markupText} mmPerSheetWidth={mmPerSheetWidth}
+              sheetHeightToWidth={assetSize.height / assetSize.width}
+              canWrite={canWrite && !markupBusy}
+              onCreate={body => { void addMarkup(body); }} onErase={item => { void eraseMarkup(item); }}/>}
+            {showPins && filteredPins.map((pin) => <button type="button" key={pin.id} data-pin-id={pin.id}
               className={"drawing-sheet-marker " + pin.kind + (selectedPinId === pin.id ? " active" : "")}
               style={{ left: pin.x * 100 + "%", top: pin.y * 100 + "%" }}
-              title={pin.comment} aria-label={drawingPinLabels[pin.kind] + " " + (idx + 1) + " " + pin.comment}
-              onClick={event => { event.stopPropagation(); setSelectedPinId(pin.id); setDetailOpen(true); setRightOpen(true); }}>
-              {idx + 1}
+              title={pin.comment} aria-label={drawingPinLabels[pin.kind] + " " + (pins.indexOf(pin) + 1) + " " + pin.comment}
+              onClick={event => { event.stopPropagation(); focusOnPin(pin); }}>
+              {pins.indexOf(pin) + 1}
             </button>)}
             {pendingPoint && <span className="drawing-sheet-marker pending"
               style={{ left: pendingPoint.x * 100 + "%", top: pendingPoint.y * 100 + "%" }} aria-hidden="true"><Plus size={12}/></span>}
@@ -757,8 +894,16 @@ export function DrawingSheetWorkspace({ client, workspace, onChanged, onSelect, 
           {canWrite && markupTool !== "pointer" && <div className="drawing-markup-options"
             onPointerDown={event => event.stopPropagation()}>
             <span>{markupButtons.find(item => item.tool === markupTool)?.label}</span>
-            <label>색상<input aria-label="마크업 색상" type="color" value={markupColor}
-              onChange={event => setMarkupColor(event.target.value)}/></label>
+            {markupTool !== "eraser" && <label>색상<input aria-label="마크업 색상" type="color" value={markupColor}
+              onChange={event => setMarkupColor(event.target.value)}/></label>}
+            {markupTool !== "eraser" && markupTool !== "text" && <label>선 굵기<select
+              aria-label="마크업 선 굵기" value={markupWidth}
+              onChange={event => setMarkupWidth(Number(event.target.value))}>
+              <option value={1.5}>가늘게</option>
+              <option value={2.5}>보통</option>
+              <option value={4}>굵게</option>
+              <option value={6}>매우 굵게</option>
+            </select></label>}
             {markupTool === "text" && <label>문자<input aria-label="마크업 문자" maxLength={500}
               placeholder="기입할 문자" value={markupText} onChange={event => setMarkupText(event.target.value)}/></label>}
             {markupTool === "measure" && <label>도면 전체 폭(mm)<input aria-label="도면 전체 폭(mm)"
@@ -768,7 +913,10 @@ export function DrawingSheetWorkspace({ client, workspace, onChanged, onSelect, 
                 setMmPerSheetWidth(value > 0 && value <= 100000000 ? value : null);
               }}/></label>}
             <small>{markupTool === "measure" && !mmPerSheetWidth
-              ? "축척 설정 전 실제 길이를 표시하지 않습니다." : "원본 PDF와 분리하여 저장합니다."}</small>
+              ? "도면 전체 가로폭(mm)을 입력해야 측정 결과를 저장할 수 있습니다."
+              : markupTool === "measure"
+                ? "도면의 가로 실측값으로 보정한 길이를 마크업에 저장합니다."
+                : "원본 PDF와 분리하여 저장합니다."}</small>
           </div>}
           {pinChoice && <div className="drawing-pin-instruction" role="status">도면에서 위치를 클릭한 후 오른쪽에 내용을 입력하십시오.</div>}
         </div>
@@ -777,14 +925,49 @@ export function DrawingSheetWorkspace({ client, workspace, onChanged, onSelect, 
             <button type="button" aria-label="이전 도면" disabled={pageIndex < 1} onClick={() => neighbor(-1)}><ChevronLeft size={17}/></button>
             <button type="button" aria-label="다음 도면" disabled={pageIndex === sheets.length - 1} onClick={() => neighbor(1)}><ChevronRight size={17}/></button>
           </div>
-          <span title={selected.title} className="drawing-board-current-label">{selected.number} - {selected.title}</span>
+          <button type="button" className="drawing-board-current-label drawing-board-switch"
+            title="도면 빠른 전환" aria-label="도면 빠른 전환" aria-expanded={sheetPickerOpen}
+            onClick={() => setSheetPickerOpen(value => !value)}>
+            <strong>{selected.number}</strong><span>{selected.title}</span><ChevronDown size={14}/>
+          </button>
           <span className="drawing-board-count">{pageIndex + 1} / {sheets.length}장</span>
         </div>
+        {sheetPickerOpen && <div className="drawing-sheet-jump-panel" role="group" aria-label="도면 빠른 전환 목록">
+          <label><Search size={15}/><input aria-label="빠른 도면 검색" type="search"
+            placeholder="도면번호·도면명 검색" autoFocus value={sheetPickerQuery}
+            onChange={event => setSheetPickerQuery(event.target.value)} /></label>
+          <div className="drawing-sheet-jump-list">
+            {sheets.filter(item => !sheetPickerQuery.trim() ||
+              (item.number + " " + item.title).toLocaleLowerCase().includes(sheetPickerQuery.trim().toLocaleLowerCase()))
+              .slice(0, 60).map(sheet => <button key={sheet.id} type="button"
+                className={sheet.id === selected.id ? "active" : ""}
+                aria-current={sheet.id === selected.id ? "page" : undefined}
+                onClick={() => openSheet(sheet)}>
+                <strong>{sheet.number}</strong><span>{sheet.title}</span>
+                <small className="drawing-sheet-jump-source" title={sets.find(item => item.id === sheet.setId)?.fileName ?? sheet.folder}>
+                  {sets.find(item => item.id === sheet.setId)?.fileName ?? sheet.folder}
+                </small>
+                <DrawingPinCountBadges pins={pinsBySheet.get(sheet.id) ?? []}/>
+              </button>)}
+            {!sheets.some(item => !sheetPickerQuery.trim() ||
+              (item.number + " " + item.title).toLocaleLowerCase().includes(sheetPickerQuery.trim().toLocaleLowerCase())) &&
+              <p>검색 결과가 없습니다.</p>}
+          </div>
+          <small>최대 60장 표시 · 전체 도면으로 돌아가려면 상단 버튼을 누르십시오.</small>
+        </div>}
       </section>
-      {rightOpen && <aside className="drawing-sheet-issue-rail" aria-label="현재 도면의 검측·현장상황·이슈">
+      {rightOpen && <aside className={"drawing-sheet-issue-rail" + (issuePanelExpanded ? " expanded" : "") + (pinChoice ? " creating" : "")} aria-label="현재 도면의 검측·현장상황·이슈">
         <div className="drawing-issue-heading">
           <strong>도면 이슈 <span>{pins.length}</span></strong>
-          <button type="button" title="이슈 패널 닫기" aria-label="이슈 패널 닫기" onClick={() => setRightOpen(false)}><X size={16}/></button>
+          <div className="drawing-issue-heading-actions">
+            <button type="button" className="drawing-issue-expand"
+              title={issuePanelExpanded ? "이슈 패널 줄이기" : "이슈 패널 펼치기"}
+              aria-label={issuePanelExpanded ? "이슈 패널 줄이기" : "이슈 패널 펼치기"}
+              aria-expanded={issuePanelExpanded} onClick={() => setIssuePanelExpanded(value => !value)}>
+              {issuePanelExpanded ? <Minimize2 size={16}/> : <Maximize2 size={16}/>}
+            </button>
+            <button type="button" title="이슈 패널 닫기" aria-label="이슈 패널 닫기" onClick={() => setRightOpen(false)}><X size={16}/></button>
+          </div>
         </div>
         <div className="drawing-issue-filters">
           <button type="button" className={issueFilter === "all" ? "active" : ""}
@@ -794,6 +977,23 @@ export function DrawingSheetWorkspace({ client, workspace, onChanged, onSelect, 
             onClick={() => setIssueFilter(kind)}>
             {drawingPinLabels[kind]} {pins.filter(pin => pin.kind === kind).length}
           </button>)}
+        </div>
+        <div className="drawing-issue-search-controls">
+          <label className="drawing-issue-search"><Search size={14} aria-hidden="true" />
+            <input type="search" aria-label="현재 도면 이슈 검색" placeholder="이슈 내용 검색"
+              value={pinSearch} onChange={event => setPinSearch(event.target.value)}/>
+          </label>
+          <div className="drawing-issue-selects">
+            <label>상태<select aria-label="도면 이슈 상태" value={pinStatus}
+              onChange={event => setPinStatus(event.target.value as "all" | "draft" | "linked")}>
+              <option value="all">전체 상태</option><option value="draft">미연결</option><option value="linked">업무 연결</option>
+            </select></label>
+            <label>순서<select aria-label="도면 이슈 정렬" value={pinSort}
+              onChange={event => setPinSort(event.target.value as "oldest" | "newest")}>
+              <option value="oldest">등록순</option><option value="newest">최신순</option>
+            </select></label>
+          </div>
+          <small role="status">{filteredPins.length} / {pins.length}건 표시</small>
         </div>
         {canWrite && !pinChoice && <button type="button" className="drawing-add-issue" onClick={() => choosePin("issue")}>
           <Plus size={16}/> 새 이슈 마크
@@ -828,7 +1028,7 @@ export function DrawingSheetWorkspace({ client, workspace, onChanged, onSelect, 
           </div>}
           {filteredPins.map((pin) => <button type="button" key={pin.id}
             className={"drawing-issue-row" + (pin.id === selectedPinId ? " selected" : "")}
-            onClick={() => { setSelectedPinId(pin.id); setDetailOpen(true); setPinChoice(null); setPendingPoint(null); }}>
+            onClick={() => focusOnPin(pin)}>
             <span className={"issue-number " + pin.kind}>{pins.indexOf(pin) + 1}</span>
             <span className="issue-list-detail">
               <strong>{pin.comment}</strong>
@@ -837,13 +1037,6 @@ export function DrawingSheetWorkspace({ client, workspace, onChanged, onSelect, 
             <span className="issue-row-position">{Math.round(pin.x * 100)}%</span>
           </button>)}
         </div>
-        {selectedPin && <div className="drawing-pin-detail">
-          <strong>선택한 마크 #{pins.indexOf(selectedPin) + 1}</strong>
-          <p>{selectedPin.comment}</p>
-          {selectedPin.recordRef
-            ? <button type="button" onClick={() => openLinkedPin(selectedPin)}>연결된 업무 보기 →</button>
-            : <span className="small-note">현장 메모 초안 · 공식 지적 등록 전</span>}
-        </div>}
         <div className="drawing-markup-rail-count">도면 마크업 {markups.length}개</div>
       </aside>}
     </div>}
@@ -864,15 +1057,28 @@ export function DrawingSheetWorkspace({ client, workspace, onChanged, onSelect, 
         </header>
         <div className="drawing-issue-dialog-main">
           <div className="drawing-issue-dialog-content">
-            <strong>{drawingPinLabels[selectedPin.kind]} · {selectedPin.status === "linked" ? "업무 연결" : "미연결 초안"}</strong>
-            <p>{selectedPin.comment}</p>
-            <h4>관련 업무</h4>
-            {selectedPin.recordRef
-              ? <button type="button" className="draw-command" onClick={() => openLinkedPin(selectedPin)}>연결된 업무 열기 →</button>
-              : <p>공식 업무와 연결되지 않은 도면 마크입니다.</p>}
-            <DrawingPinDiscussion client={client} sheetId={selected.id} pinId={selectedPin.id} />
-            <h4>현장 기록</h4>
-            <FieldPinPhotosPanel key={selectedPin.id} client={client} sheetId={selected.id} pin={selectedPin} />
+            <div className="drawing-issue-content-tabs" role="tablist" aria-label="도면 이슈 상세 내용">
+              {([
+                ["all", "전체"], ["discussion", "대화"], ["photos", "사진·증빙"],
+              ] as const).map(([value, label]) => <button key={value} type="button" role="tab"
+                aria-selected={detailTab === value} className={detailTab === value ? "active" : ""}
+                onClick={() => setDetailTab(value)}>{label}</button>)}
+            </div>
+            {detailTab === "all" && <div className="drawing-issue-summary">
+              <strong>{drawingPinLabels[selectedPin.kind]} · {selectedPin.status === "linked" ? "업무 연결" : "미연결 초안"}</strong>
+              <p>{selectedPin.comment}</p>
+              <h4>관련 업무</h4>
+              {selectedPin.recordRef
+                ? <button type="button" className="draw-command" onClick={() => openLinkedPin(selectedPin)}>연결된 업무 열기 →</button>
+                : <p>공식 업무와 연결되지 않은 도면 마크입니다.</p>}
+            </div>}
+            {(detailTab === "all" || detailTab === "discussion") && <>
+              <DrawingPinDiscussion client={client} sheetId={selected.id} pinId={selectedPin.id} />
+            </>}
+            {(detailTab === "all" || detailTab === "photos") && <>
+              <h4>현장 사진·증빙</h4>
+              <FieldPinPhotosPanel key={selectedPin.id} client={client} sheetId={selected.id} pin={selectedPin} />
+            </>}
           </div>
           <aside className="drawing-issue-dialog-properties">
             <h4>속성</h4>

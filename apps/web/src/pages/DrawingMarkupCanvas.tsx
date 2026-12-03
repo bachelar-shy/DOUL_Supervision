@@ -1,6 +1,6 @@
 import { useRef, useState, type PointerEvent } from "react";
 import type { DrawingSheetMarkup, DrawingMarkupKind, NewSheetMarkup } from "../data/drawing-sheet-client";
-import { toSheetPoint, type NormalizedPoint } from "../data/drawing-markup-toolkit";
+import { measuredDistanceLabel, toSheetPoint, type NormalizedPoint } from "../data/drawing-markup-toolkit";
 
 interface Props {
   tool: DrawingMarkupKind | "eraser" | "pointer";
@@ -8,6 +8,7 @@ interface Props {
   sheetVersion: number;
   color: string; lineWidth: number; text: string;
   mmPerSheetWidth: number | null;
+  sheetHeightToWidth: number;
   canWrite: boolean;
   onCreate: (item: NewSheetMarkup) => void;
   onErase: (item: DrawingSheetMarkup) => void;
@@ -45,7 +46,7 @@ function revisionCloudPath(x: number, y: number, width: number, height: number):
 
 export function DrawingMarkupCanvas({
   tool, markups, sheetVersion, color, lineWidth, text, mmPerSheetWidth,
-  canWrite, onCreate, onErase,
+  sheetHeightToWidth, canWrite, onCreate, onErase,
 }: Props) {
   const [draft, setDraft] = useState<NormalizedPoint[] | null>(null);
   const active = useRef<NormalizedPoint[] | null>(null);
@@ -54,7 +55,7 @@ export function DrawingMarkupCanvas({
     return toSheetPoint(event.clientX, event.clientY, event.currentTarget.getBoundingClientRect());
   }
   function begin(event: PointerEvent<SVGSVGElement>) {
-    if (!isDrawing || event.button !== 0) return;
+    if (!isDrawing || event.button !== 0 || (tool === "measure" && !mmPerSheetWidth)) return;
     event.stopPropagation();
     const p = point(event);
     active.current = [p];
@@ -91,7 +92,10 @@ export function DrawingMarkupCanvas({
       Math.hypot(finalPoints[0].x - finalPoints[finalPoints.length - 1].x,
                  finalPoints[0].y - finalPoints[finalPoints.length - 1].y) < .005)) return;
     if (tool === "text" && !text.trim()) return;
-    onCreate({tool, points: finalPoints, sheetVersion, color, lineWidth, text: tool === "text" ? text : ""});
+    const persistedText = tool === "text" ? text
+      : tool === "measure" ? measuredDistanceLabel(finalPoints, mmPerSheetWidth, sheetHeightToWidth) : "";
+    if (tool === "measure" && !persistedText) return;
+    onCreate({tool, points: finalPoints, sheetVersion, color, lineWidth, text: persistedText || ""});
   }
 
   function paint(toolKind: DrawingMarkupKind, pts: NormalizedPoint[], stroke: string,
@@ -138,8 +142,8 @@ export function DrawingMarkupCanvas({
       } {...common}/>}
       {toolKind === "measure" && <text x={(start[0] + endPoint[0]) / 2}
         y={(start[1] + endPoint[1]) / 2 - 10} fontSize="23" stroke="none" fill={stroke}>
-        {mmPerSheetWidth ? (Math.hypot(dx, dy) / 1000 * mmPerSheetWidth).toFixed(1) + " mm"
-          : "축척 미설정"}
+        {label || measuredDistanceLabel(pts, mmPerSheetWidth, sheetHeightToWidth)
+          || "축척 미설정"}
       </text>}
     </g>;
   }

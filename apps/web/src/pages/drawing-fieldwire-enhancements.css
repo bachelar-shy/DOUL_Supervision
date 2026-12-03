@@ -1,0 +1,368 @@
+/* DOUL plan workspace redesign (2026-11)
+   Canvas-first navigation, contextual tools and a real task rail.
+   Fieldwire interaction patterns are referenced without copying proprietary assets. */
+
+.app-shell[data-layout-system="field-workspace"] .drawing-sheet-workspace {
+  --sheet-primary: var(--fw-ui-primary, #253649);
+  --sheet-panel-border: #dce2e8;
+  color: #293645;
+  background: #fff;
+}
+.app-shell[data-layout-system="field-workspace"] .drawing-sheet-commandbar {
+  min-height: 52px;
+  padding: 7px 13px;
+  gap: 10px;
+  background: #fff;
+  border-color: var(--sheet-panel-border);
+}
+.drawing-sheet-commandbar .drawing-current-sheet {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  max-width: min(43vw, 520px);
+  gap: 9px;
+  font-size: 12px;
+}
+.drawing-current-sheet > strong {
+  flex: none;
+  padding: 5px 8px;
+  font-size: 12px;
+  font-weight: 750;
+  background: #f0f3f6;
+  border-radius: 3px;
+  color: #354252;
+}
+.drawing-current-sheet > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.drawing-command-more { position: relative; }
+.drawing-command-menu {
+  position: absolute; z-index: 50; right:0; top:calc(100% + 6px);
+  width: 190px; padding: 5px; background:#fff;
+  border:1px solid #d5dce4; border-radius:5px;
+  box-shadow:0 8px 24px #1e293b27;
+  display:grid; gap:2px;
+}
+.drawing-command-menu > button {
+  text-align: left;
+  border: 0;
+  border-radius: 3px;
+  padding: 9px 10px;
+  font-size: 12px;
+  color:#283746;
+  background: transparent;
+}
+.drawing-command-menu > button:hover,
+.drawing-command-menu > button:focus-visible { background:#f0f3f7; }
+.drawing-sheet-workspace .drawing-sheet-catalog {
+  padding: 16px 20px 30px;
+  background: #f6f7f9;
+}
+.drawing-sheet-workspace .drawing-sheet-search-row {
+  position: sticky; z-index: 2; top: -16px; margin:-16px -20px 12px;
+  padding: 12px 20px; background: #fff; border-bottom:1px solid #dbe1e7;
+}
+.drawing-sheet-workspace .drawing-sheet-card {
+  border: 1px solid #d4dce4; border-radius: 4px;
+  box-shadow: 0 1px 2px #1826370d;
+}
+.drawing-sheet-workspace .drawing-sheet-card:hover { box-shadow:0 3px 10px #18263716; }
+.drawing-sheet-workspace .drawing-sheet-items.as-grid {
+  grid-template-columns: repeat(auto-fill,minmax(172px,190px));
+  gap:12px;
+}
+.drawing-sheet-workspace .drawing-sheet-items.as-grid .drawing-sheet-card { max-width:190px; }
+.drawing-sheet-workspace .drawing-sheet-items.as-grid .sheet-asset { height:120px; }
+.drawing-sheet-workspace .sheet-card-text { padding:8px 9px 10px; gap:4px; }
+.drawing-sheet-workspace .drawing-sheet-folder { margin-bottom:18px; }
+.drawing-sheet-workspace .drawing-sheet-folder-header { padding:8px 4px; }
+.app-shell[data-layout-system="field-workspace"] .drawing-sheet-workspace .drawing-sheet-viewer:not(.right-collapsed) {
+  grid-template-columns: minmax(0,1fr) clamp(220px,18vw,240px);
+}
+.app-shell[data-layout-system="field-workspace"] .drawing-sheet-workspace .drawing-sheet-viewer.right-collapsed {
+  grid-template-columns: minmax(0,1fr);
+}
+.drawing-sheet-workspace .drawing-sheet-board { position: relative; background: #e9edf1; }
+.app-shell[data-layout-system="field-workspace"] .drawing-board-viewport {
+  background: #e9edf1;
+}
+.drawing-sheet-workspace .drawing-board-image-frame {
+  background: #fff;
+  border-color: #bcc5cf;
+  box-shadow: 0 5px 22px #17253620;
+}
+.app-shell[data-layout-system="field-workspace"] .drawing-sheet-workspace .drawing-board-tools {
+  position: absolute; top: 12px; left: 12px; right: auto;
+  width: 36px; max-height:calc(100% - 20px);
+  padding: 3px; gap: 0; overflow: visible;
+  background: #323a43; border:1px solid #28323b;
+  border-radius: 4px; box-shadow:0 3px 9px #1b2a3c29;
+}
+.drawing-tool-group { display:flex; flex-direction:column; align-items:center; gap:2px; }
+.drawing-tool-group + .drawing-tool-group {
+  margin-top: 4px; padding-top: 5px; border-top: 1px solid #66717b;
+}
+.app-shell[data-layout-system="field-workspace"] .drawing-sheet-workspace .drawing-board-tools button {
+  width:30px; height:30px; min-width:30px; min-height:30px;
+  border-radius:3px; color:#f1f4f7;
+}
+.drawing-sheet-workspace .drawing-board-tools button:focus-visible { outline-color:#fff; outline-offset:-2px; }
+.drawing-tool-flyout, .drawing-layer-picker {
+  position:absolute; top: 12px; left:55px; z-index:11;
+  width: min(272px,calc(100% - 82px));
+  padding:10px; border:1px solid #d6dfe6;
+  background:#fff; color:#273645;
+  border-radius:5px; box-shadow:0 7px 20px #1b2a3c24;
+  font-size:12px;
+}
+.drawing-tool-flyout > strong { display:block; margin: 0 0 10px 0; font-size:12px; }
+.drawing-pin-tool-flyout { top: 144px; display:grid; gap:3px; }
+.drawing-pin-tool-flyout > button {
+  display:flex; gap:10px; align-items:center;
+  text-align:left; padding:9px; min-height:38px; background:#fff; border:0;
+  border-radius:3px; color:#2e3e4d;
+}
+.drawing-pin-tool-flyout > button:hover,.drawing-pin-tool-flyout > button.active { background:#eef2f6; }
+.drawing-markup-tool-flyout { top: 170px; width:min(326px,calc(100% - 82px)); }
+.drawing-markup-tool-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; }
+.drawing-markup-tool-grid > button {
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:6px; min-height:58px; padding:7px 4px; border:1px solid #e2e7ed;
+  border-radius:3px; background:#f9fafb; color:#2b3c4d; font-size:11px;
+}
+.drawing-markup-tool-grid > button:hover,.drawing-markup-tool-grid > button.active {
+  border-color:#b1bfce; background:#edf3f9;
+}
+.drawing-markup-tool-flyout > small { display:block; color:#6e7d8b; margin-top:9px; }
+.drawing-layer-picker { display:grid; gap:10px; width:min(232px,calc(100% - 82px)); }
+.drawing-layer-picker > strong { display:flex; gap:7px; align-items:center; }
+.drawing-layer-picker label { display:flex; align-items:center; gap:8px; min-height:30px; cursor:pointer; }
+.drawing-layer-picker label input { accent-color:var(--sheet-primary); }
+.drawing-layer-picker label small { margin-left:auto; color:#778594; }
+.drawing-layer-picker > small { font-size:11px; line-height:1.4; color:#778594; }
+.drawing-sheet-workspace .drawing-markup-options {
+  right: 12px; top: 12px; max-width: 245px; padding:12px; border-radius:4px;
+}
+.drawing-sheet-workspace .drawing-board-bottom {
+  flex-basis: 41px; position:relative;
+  background: #fff; border-color:var(--sheet-panel-border);
+  padding:4px 12px;
+}
+.drawing-board-switch {
+  display:flex; align-items:center; gap:7px;
+  max-width: min(55%,390px);
+  min-width:0; text-align:left; cursor:pointer; background:#343d48;
+}
+.drawing-board-switch strong { flex:none; font-weight:700; }
+.drawing-board-switch > span { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.drawing-board-switch > svg { flex:none; }
+.drawing-board-switch:hover { background:#465466; }
+.drawing-sheet-jump-panel {
+  position:absolute; z-index:13; bottom:46px; left:50%; transform:translateX(-50%);
+  width:min(420px,calc(100% - 24px));
+  max-height:min(63vh,520px);
+  display:flex; flex-direction:column; padding:10px; gap:7px;
+  background:#fff; border:1px solid #ccd5df; border-radius:5px;
+  box-shadow:0 10px 35px #1f293741;
+}
+.drawing-sheet-jump-panel > label { display:flex; align-items:center; gap:8px; flex:none; color:#7a8794;
+  min-height:38px; padding:0 9px; border:1px solid #cbd4dd; border-radius:4px; }
+.drawing-sheet-jump-panel > label input { flex:1; min-width:0; border:0; outline:0; font-size:12px; }
+.drawing-sheet-jump-list { min-height:0; overflow:auto; display:grid; gap:2px; }
+.drawing-sheet-jump-list > button {
+  display:grid; grid-template-columns:72px minmax(0,1fr);
+  align-items:center; gap:8px; min-height:41px; text-align:left;
+  padding:5px 8px; background:#fff; border:0; border-radius:3px; color:#2f3d4a;
+}
+.drawing-sheet-jump-list > button:hover,.drawing-sheet-jump-list > button.active { background:#edf2f7; }
+.drawing-sheet-jump-list > button strong { font-size:12px; }
+.drawing-sheet-jump-list > button span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; }
+.drawing-sheet-jump-list > button .drawing-sheet-jump-source { grid-column:2; color:#788899; font-size:10px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.drawing-sheet-jump-list > button .drawing-pin-badges { grid-column:2; }
+.drawing-sheet-jump-list > p { text-align:center; color:#697a8b; font-size:12px; }
+.drawing-sheet-jump-panel > small { flex:none; font-size:10px; color:#7b8795; }
+.app-shell[data-layout-system="field-workspace"] .drawing-sheet-workspace .drawing-sheet-issue-rail {
+  background: #fff; border-left:1px solid #dce2e8;
+}
+.drawing-sheet-workspace .drawing-issue-heading {
+  min-height:49px; padding:7px 12px; background:#fff;
+}
+.drawing-sheet-workspace .drawing-issue-heading strong { font-size:13px; }
+.drawing-sheet-workspace .drawing-issue-filters {
+  gap: 4px; padding:9px 10px; background:#fff; border-color:#e1e6eb;
+}
+.drawing-sheet-workspace .drawing-issue-filters button {
+  min-height:29px; padding:5px 8px; border-radius:4px; font-size:11px; border:1px solid #e2e7ed; color:#68778a;
+}
+.drawing-sheet-workspace .drawing-issue-filters button.active {
+  background: #e8eff8; color:var(--sheet-primary); border-color:#b6c4d7;
+}
+.drawing-issue-search-controls {
+  display: grid; flex:none; gap:7px; padding:9px 10px;
+  background:#fff; border-bottom:1px solid #e1e6ed;
+}
+.drawing-issue-search { display:flex; align-items:center; gap:7px;
+  min-height:35px; padding:0 8px; border:1px solid #cbd4df; border-radius:3px; color:#677786; }
+.drawing-issue-search:focus-within { border-color:var(--sheet-primary); }
+.drawing-issue-search input { width:100%; min-width:0; padding:0; border:0; outline:0;
+  background:transparent; font:inherit; font-size:12px; color:#263545; }
+.drawing-issue-selects { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+.drawing-issue-selects label { display:flex; align-items:center; gap:4px; min-width:0; font-size:10px; color:#697789; }
+.drawing-issue-selects select { flex:1; min-width:0; width:100%; height:30px; border:1px solid #cbd4df;
+  border-radius:3px; padding:2px 4px; background:#fff; color:#253445; font:inherit; font-size:11px; }
+.drawing-issue-search-controls > small { color:#697789; font-size:10px; text-align:right; }
+.drawing-sheet-workspace .drawing-issue-row { min-height:54px; padding:8px 10px; gap:9px; border-color:#ebeff3; }
+.drawing-sheet-workspace .drawing-issue-row:hover { background:#f2f5f8; }
+.drawing-sheet-workspace .drawing-add-issue { min-height:34px; margin:9px 10px; width:calc(100% - 20px); }
+.drawing-sheet-workspace .drawing-issue-list { background:#fff; }
+.drawing-sheet-workspace .drawing-issue-empty { padding:18px 12px; }
+.drawing-sheet-workspace .drawing-issue-dialog { border-radius:6px; }
+@media (max-width: 1000px) and (min-width: 768px) {
+  .app-shell[data-layout-system="field-workspace"] .drawing-sheet-workspace .drawing-sheet-viewer:not(.right-collapsed) {
+    grid-template-columns: minmax(0,1fr) 218px;
+  }
+  .drawing-sheet-commandbar .drawing-current-sheet { max-width:30vw; }
+}
+@media (max-width:767px) {
+  .app-shell[data-layout-system="field-workspace"] .drawing-sheet-commandbar {
+    min-height:46px; padding:5px 7px; gap:3px;
+  }
+  .drawing-sheet-commandbar .drawing-current-sheet { max-width:54vw; }
+  .drawing-current-sheet > span { display:none; }
+  .drawing-sheet-workspace .drawing-sheet-catalog { padding:8px 10px 24px; }
+  .drawing-sheet-workspace .drawing-sheet-search-row { position:relative; top:auto;
+    margin:-8px -10px 12px; padding:9px 10px; }
+  .drawing-sheet-workspace .drawing-sheet-items.as-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap:8px; }
+  .drawing-sheet-workspace .drawing-sheet-items.as-grid .drawing-sheet-card { max-width:none; }
+  .drawing-sheet-workspace .drawing-sheet-items.as-grid .sheet-asset { height:108px; }
+  .drawing-sheet-workspace .drawing-sheet-command-right .drawing-sheet-revision { display:none; }
+  .drawing-sheet-workspace .drawing-sheet-viewer { display:block; position:relative; }
+  .app-shell[data-layout-system="field-workspace"] .drawing-sheet-workspace .drawing-board-tools {
+    top:auto; bottom:10px; left:50%; right:auto;
+    width:auto; max-width:calc(100% - 14px); height:52px;
+    transform:translateX(-50%); flex-direction:row; align-items:center;
+    overflow-x:auto; overflow-y:hidden; padding:3px 4px;
+  }
+  .drawing-tool-group { flex-direction:row; gap:2px; flex:none; }
+  .drawing-tool-group + .drawing-tool-group {
+    margin-top:0; padding-top:0; margin-left:4px; padding-left:5px;
+    border-top:0; border-left:1px solid #66717b;
+  }
+  .app-shell[data-layout-system="field-workspace"] .drawing-sheet-workspace .drawing-board-tools button {
+    width:44px; min-width:44px; height:44px; min-height:44px; flex:none;
+  }
+  .drawing-tool-flyout,.drawing-layer-picker {
+    top:auto; left:50%; right:auto; bottom:70px; transform:translateX(-50%);
+    width:min(330px,calc(100% - 12px)); max-height:calc(100% - 90px); overflow:auto;
+  }
+  .drawing-markup-tool-flyout { width:min(350px,calc(100% - 12px)); }
+  .drawing-sheet-workspace .drawing-markup-options {
+    top:5px; left:6px; right:auto; width:220px; max-width:calc(100% - 12px);
+  }
+  .app-shell[data-layout-system="field-workspace"] .drawing-sheet-workspace .drawing-sheet-issue-rail {
+    position:absolute; z-index:9; inset:auto 0 0 0;
+    width:100%; height:min(49dvh,440px);
+    border:1px solid #cbd3dc; border-radius:10px 10px 0 0;
+    box-shadow:0 -6px 30px #1f293738;
+  }
+  .drawing-sheet-workspace .drawing-issue-heading { min-height:49px; }
+  .drawing-sheet-workspace .drawing-board-bottom { flex-basis:40px; padding:4px 7px; }
+  .drawing-board-switch { max-width:58%; gap:4px; padding:6px 8px; font-size:11px; }
+  .drawing-board-switch > span { display:none; }
+  .drawing-sheet-jump-panel { width:calc(100% - 12px); max-height:54vh; }
+  .drawing-sheet-workspace .drawing-issue-dialog-main { grid-template-columns:1fr; }
+}
+
+/* Task detail: one activity surface with explicit messages / evidence views. */
+.drawing-issue-dialog-content { min-width:0; }
+.drawing-issue-content-tabs {
+  display:flex; gap:2px; padding:0 0 10px; margin:-5px 0 14px;
+  border-bottom:1px solid #dce2e8;
+}
+.drawing-issue-content-tabs > button {
+  padding:8px 13px; min-height:35px; border:0; border-bottom:2px solid transparent;
+  background:transparent; color:#687787; font-size:12px; font-weight:600;
+}
+.drawing-issue-content-tabs > button:hover { background:#f1f4f7; }
+.drawing-issue-content-tabs > button.active,
+.drawing-issue-content-tabs > button[aria-selected="true"] {
+  color:var(--sheet-primary); border-bottom-color:var(--sheet-primary);
+}
+.drawing-issue-summary > strong { font-size:13px; }
+.drawing-issue-summary > p { margin:9px 0 12px; }
+.drawing-issue-summary > h4 { margin-top:15px; }
+.drawing-issue-dialog-content > .drawing-pin-discussion { margin-top:14px; }
+@media(max-width:767px) {
+  .drawing-issue-content-tabs { gap:0; justify-content:space-between; }
+  .drawing-issue-content-tabs > button { min-height:44px; flex:1; padding:8px 5px; }
+}
+
+/* Mobile plan remains visible while the sheet's issue list is open.
+   Expand on demand for long conversations instead of obscuring the canvas by default. */
+.drawing-issue-heading-actions { display:flex; align-items:center; gap:4px; }
+.drawing-issue-heading-actions > button { width:30px; height:30px; display:grid; place-items:center; border-radius:3px; }
+.drawing-issue-expand { display:none !important; }
+@media (max-width:767px) {
+  .app-shell[data-layout-system="field-workspace"] .drawing-sheet-workspace .drawing-sheet-issue-rail {
+    height:min(34dvh,295px);
+  }
+  .app-shell[data-layout-system="field-workspace"] .drawing-sheet-workspace .drawing-sheet-issue-rail.expanded {
+    height:min(72dvh,calc(100% - 52px),565px);
+  }
+  .drawing-sheet-workspace .drawing-issue-expand { display:grid !important; }
+}
+
+/* Compact mobile rail prioritizes the actual issue rows. Secondary filtering
+   lives in the expanded rail; creating a pin temporarily expands the form. */
+@media (max-width:767px) {
+  .drawing-sheet-workspace .drawing-sheet-issue-rail:not(.expanded) .drawing-issue-search-controls,
+  .drawing-sheet-workspace .drawing-sheet-issue-rail .drawing-add-issue,
+  .drawing-sheet-workspace .drawing-sheet-issue-rail .drawing-markup-rail-count {
+    display:none;
+  }
+  .drawing-sheet-workspace .drawing-sheet-issue-rail.creating {
+    overflow-y:auto;
+    overscroll-behavior:contain;
+  }
+  .drawing-sheet-workspace .drawing-sheet-issue-rail.creating .drawing-issue-filters,
+  .drawing-sheet-workspace .drawing-sheet-issue-rail.creating .drawing-issue-search-controls,
+  .drawing-sheet-workspace .drawing-sheet-issue-rail.creating .drawing-issue-list,
+  .drawing-sheet-workspace .drawing-sheet-issue-rail.creating .drawing-markup-rail-count {
+    display:none;
+  }
+  .drawing-sheet-workspace .drawing-sheet-issue-rail.creating .drawing-pin-form {
+    flex:0 0 auto;
+    padding:12px 15px 15px;
+  }
+}
+
+
+/* Mobile drawing tools: a compact two-line control strip must not cover the
+   upper-left markup start point. Keep calibration warnings readable. */
+@media (max-width: 767px) {
+  .drawing-sheet-workspace .drawing-markup-options {
+    top: 4px; left: 5px; right: 5px;
+    width: auto; max-width: none;
+    display: flex; flex-direction: row; flex-wrap: wrap;
+    gap: 4px 9px; align-items: center;
+    padding: 4px 7px; border-radius: 3px;
+    font-size: 10px;
+  }
+  .drawing-sheet-workspace .drawing-markup-options > span {
+    white-space: nowrap; font-size: 11px; font-weight: 650;
+  }
+  .drawing-sheet-workspace .drawing-markup-options label {
+    display: inline-flex; flex-direction: row; align-items: center;
+    gap: 3px; min-height: 25px; margin: 0; flex: none; font-size: 10px;
+  }
+  .drawing-sheet-workspace .drawing-markup-options label input[type="color"] {
+    width: 26px; height: 24px; padding: 0; border: 1px solid #cbd5e0;
+  }
+  .drawing-sheet-workspace .drawing-markup-options label select,
+  .drawing-sheet-workspace .drawing-markup-options label input[type="number"],
+  .drawing-sheet-workspace .drawing-markup-options label input[type="text"] {
+    max-width: 94px; min-height: 26px; padding: 2px 4px; font-size: 11px;
+  }
+  .drawing-sheet-workspace .drawing-markup-options > small {
+    width: 100%; flex: 1 1 100%; margin: 0;
+    font-size: 9px; line-height: 1.25; color: #65778a;
+  }
+}

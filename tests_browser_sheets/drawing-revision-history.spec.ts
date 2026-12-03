@@ -50,7 +50,8 @@ async function createVersionSheet(page: Page, folder: string, drawingNumber: str
   await expect(group.locator(".drawing-sheet-card img")).toBeVisible({timeout: 25000});
   await group.locator(".drawing-sheet-card").click();
   await expect(view.locator(".drawing-board-image-frame img")).toBeVisible();
-  await view.getByRole("button", {name: "정보 수정"}).click();
+  await view.getByRole("button", {name: "도면 더보기"}).click();
+  await view.getByRole("button", {name: "도면번호·도면명 수정"}).click();
   const edit = view.getByRole("dialog", {name: "도면 정보 수정"});
   await edit.getByLabel("도면번호").fill(drawingNumber);
   await edit.getByLabel("도면명").fill("Revision " + label);
